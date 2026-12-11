@@ -111,6 +111,9 @@ export interface VoiceProfileDTO {
   note: string;
   sample_files: string[];
   is_trained: boolean;
+  comfortable_min_midi?: number | null;
+  comfortable_max_midi?: number | null;
+  comfortable_range_label?: string | null;
 }
 
 export interface DatasetAuditDTO {
@@ -125,10 +128,15 @@ export interface DatasetAuditDTO {
   min_note: string;
   median_note: string;
   max_note: string;
+  comfortable_min_midi: number;
+  comfortable_max_midi: number;
+  comfortable_min_note: string;
+  comfortable_max_note: string;
   pitch_span_semitones: number;
   register_coverage: string;
   warnings: string[];
   download_url: string;
+  profile_id?: string | null;
 }
 
 export type ChordMode = "auto" | "manual" | "suggested_override";

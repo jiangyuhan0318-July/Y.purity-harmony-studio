@@ -61,6 +61,63 @@ class VoiceProfileManager:
                         return candidate, str(item.get("name") or profile_id)
         return None, None
 
+    def get_profile_range(self, profile_id: str) -> Optional[tuple[int, int]]:
+        """Return (comfortable_min_midi, comfortable_max_midi) if calibrated for this profile."""
+        for item in self._load():
+            if item.get("profile_id") == profile_id:
+                lo = item.get("comfortable_min_midi")
+                hi = item.get("comfortable_max_midi")
+                if isinstance(lo, int) and isinstance(hi, int) and lo < hi:
+                    return (lo, hi)
+        return None
+
+    def upsert_calibrated_profile(
+        self,
+        name: str,
+        comfortable_min_midi: int,
+        comfortable_max_midi: int,
+        range_label: str,
+        sample_wav_path: Optional[Path] = None,
+    ) -> VoiceProfileDTO:
+        """Register or update a Voice Profile with audited comfortable vocal limits."""
+        items = self._load()
+        clean_name = name.strip() or "Calibrated Singer"
+        existing = next((it for it in items if it.get("name") == clean_name), None)
+        profile_id = existing["profile_id"] if existing else f"vp_{uuid.uuid4().hex[:8]}"
+
+        sample_files = list(existing.get("sample_files", [])) if existing else []
+        if sample_wav_path and sample_wav_path.is_file():
+            import shutil
+
+            p_dir = self.storage_dir / profile_id
+            p_dir.mkdir(parents=True, exist_ok=True)
+            dst_name = sample_wav_path.name
+            shutil.copy2(sample_wav_path, p_dir / dst_name)
+            if dst_name not in sample_files:
+                sample_files.append(dst_name)
+
+        entry = {
+            "profile_id": profile_id,
+            "name": clean_name,
+            "status": "range_calibrated_ready_for_colab",
+            "note": (
+                f"Audited comfortable singing range: {range_label} "
+                f"(MIDI {comfortable_min_midi}–{comfortable_max_midi}). "
+                "Selecting this profile in Studio automatically constrains harmonies within your range."
+            ),
+            "sample_files": sample_files,
+            "is_trained": False,
+            "comfortable_min_midi": comfortable_min_midi,
+            "comfortable_max_midi": comfortable_max_midi,
+            "comfortable_range_label": range_label,
+        }
+        if existing:
+            items = [entry if it.get("profile_id") == profile_id else it for it in items]
+        else:
+            items.append(entry)
+        self._save(items)
+        return VoiceProfileDTO(**entry)
+
     def create_profile(self, name: str, sample_filename: str, sample_bytes: bytes) -> VoiceProfileDTO:
         profile_id = f"vp_{uuid.uuid4().hex[:8]}"
         p_dir = self.storage_dir / profile_id

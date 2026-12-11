@@ -163,6 +163,9 @@ class VoiceProfileDTO(BaseModel):
     note: str
     sample_files: list[str]
     is_trained: bool = False
+    comfortable_min_midi: Optional[int] = None
+    comfortable_max_midi: Optional[int] = None
+    comfortable_range_label: Optional[str] = None
 
 
 class DatasetAuditDTO(BaseModel):
@@ -177,7 +180,12 @@ class DatasetAuditDTO(BaseModel):
     min_note: str
     median_note: str
     max_note: str
+    comfortable_min_midi: int
+    comfortable_max_midi: int
+    comfortable_min_note: str
+    comfortable_max_note: str
     pitch_span_semitones: int
     register_coverage: str
     warnings: list[str]
     download_url: str
+    profile_id: Optional[str] = None

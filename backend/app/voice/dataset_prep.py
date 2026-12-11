@@ -50,9 +50,13 @@ class DatasetAuditReport:
     min_midi: int
     median_midi: int
     max_midi: int
+    comfortable_min_midi: int
+    comfortable_max_midi: int
     min_note: str
     median_note: str
     max_note: str
+    comfortable_min_note: str
+    comfortable_max_note: str
     pitch_span_semitones: int
     register_coverage: str       # "full", "moderate", or "narrow"
     warnings: list[str]
@@ -133,11 +137,10 @@ def _slice_vocal_audio(
     return slices
 
 
-def _estimate_pitch_range(slices: Sequence[np.ndarray], sr: int) -> tuple[int, int, int]:
-    """Audit vocal pitch range (5th, 50th, 95th percentile MIDI) across sampled slices."""
-    # Sample up to 12 slices evenly so audit stays fast (<3s) even on 10-minute datasets
+def _estimate_pitch_range(slices: Sequence[np.ndarray], sr: int) -> tuple[int, int, int, int, int]:
+    """Audit vocal pitch range: (p5_min, p10_comfort_min, p50_med, p90_comfort_max, p95_max)."""
     if not slices:
-        return 0, 0, 0
+        return 0, 0, 0, 0, 0
     step = max(1, len(slices) // 12)
     sampled = slices[::step][:12]
 
@@ -156,13 +159,15 @@ def _estimate_pitch_range(slices: Sequence[np.ndarray], sr: int) -> tuple[int, i
             all_midis.append(librosa.hz_to_midi(valid))
 
     if not all_midis:
-        return 0, 0, 0
+        return 0, 0, 0, 0, 0
 
     concat = np.concatenate(all_midis)
     lo = int(round(float(np.percentile(concat, 5))))
+    c_lo = int(round(float(np.percentile(concat, 10))))
     med = int(round(float(np.percentile(concat, 50))))
+    c_hi = int(round(float(np.percentile(concat, 90))))
     hi = int(round(float(np.percentile(concat, 95))))
-    return lo, med, hi
+    return lo, c_lo, med, c_hi, hi
 
 
 def prepare_rvc_dataset(
@@ -245,7 +250,7 @@ def prepare_rvc_dataset(
     total_sec = round(total_samples / float(target_sr), 2)
     avg_sec = round(total_sec / len(all_slices), 2)
 
-    min_m, med_m, max_m = _estimate_pitch_range(all_slices, sr=target_sr)
+    min_m, c_min_m, med_m, c_max_m, max_m = _estimate_pitch_range(all_slices, sr=target_sr)
     span = max(0, max_m - min_m) if min_m > 0 else 0
     if span >= 18:
         coverage = "full"
@@ -283,9 +288,13 @@ def prepare_rvc_dataset(
         min_midi=min_m,
         median_midi=med_m,
         max_midi=max_m,
+        comfortable_min_midi=c_min_m,
+        comfortable_max_midi=c_max_m,
         min_note=midi_to_note_name(min_m) if min_m > 0 else "N/A",
         median_note=midi_to_note_name(med_m) if med_m > 0 else "N/A",
         max_note=midi_to_note_name(max_m) if max_m > 0 else "N/A",
+        comfortable_min_note=midi_to_note_name(c_min_m) if c_min_m > 0 else "N/A",
+        comfortable_max_note=midi_to_note_name(c_max_m) if c_max_m > 0 else "N/A",
         pitch_span_semitones=span,
         register_coverage=coverage,
         warnings=warnings,

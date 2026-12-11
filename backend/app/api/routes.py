@@ -521,12 +521,20 @@ def generate_project_harmonies(
             manual_chords=req.manual_chords,
             chord_overrides=req.chord_overrides,
         )
+        # Enforce singer's calibrated comfortable vocal range when a Voice Profile is selected
+        effective_ranges = req.voice_ranges
+        if effective_ranges is None and req.voice_profile_id:
+            singer_range = VOICE_MANAGER.get_profile_range(req.voice_profile_id)
+            if singer_range is not None:
+                c_lo, c_hi = singer_range
+                effective_ranges = [(c_lo, c_hi) for _ in range(req.num_harmonies)]
+
         cfg = HarmonyConfig(
             num_harmonies=req.num_harmonies,
             style=req.style,
             register_mode=req.register_mode,
             sustain_same_pitch=req.sustain_same_pitch,
-            voice_ranges=req.voice_ranges,
+            voice_ranges=effective_ranges,
         )
         result = generate_harmonies(state.melody, analysis, cfg)
     except ValueError as exc:
@@ -723,6 +731,19 @@ async def prepare_voice_dataset(
     zip_path = Path(report.zip_path)
     _DATASET_ZIPS[job_id] = zip_path
 
+    # Automatically register a calibrated Voice Profile with the singer's audited comfortable range
+    calibrated_profile_id: Optional[str] = None
+    if report.comfortable_min_midi > 0 and report.comfortable_max_midi > report.comfortable_min_midi:
+        first_slice = next(iter(sorted((job_dir / "slices").glob("*.wav"))), None)
+        vp = VOICE_MANAGER.upsert_calibrated_profile(
+            name=report.dataset_name,
+            comfortable_min_midi=report.comfortable_min_midi,
+            comfortable_max_midi=report.comfortable_max_midi,
+            range_label=f"{report.comfortable_min_note}–{report.comfortable_max_note}",
+            sample_wav_path=first_slice,
+        )
+        calibrated_profile_id = vp.profile_id
+
     return DatasetAuditDTO(
         job_id=job_id,
         dataset_name=report.dataset_name,
@@ -735,10 +756,15 @@ async def prepare_voice_dataset(
         min_note=report.min_note,
         median_note=report.median_note,
         max_note=report.max_note,
+        comfortable_min_midi=report.comfortable_min_midi,
+        comfortable_max_midi=report.comfortable_max_midi,
+        comfortable_min_note=report.comfortable_min_note,
+        comfortable_max_note=report.comfortable_max_note,
         pitch_span_semitones=report.pitch_span_semitones,
         register_coverage=report.register_coverage,
         warnings=report.warnings,
         download_url=f"/api/voice-profiles/datasets/{job_id}/download",
+        profile_id=calibrated_profile_id,
     )
 
 

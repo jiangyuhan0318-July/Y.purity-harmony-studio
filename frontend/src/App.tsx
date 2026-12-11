@@ -36,6 +36,40 @@ function formatTime(sec: number): string {
   return `${m}:${s}`;
 }
 
+const REFERENCE_KEYS: { label: string; midi: number; zone: string }[] = [
+  { label: "C3", midi: 48, zone: "Male Low" },
+  { label: "F3", midi: 53, zone: "Low" },
+  { label: "G3", midi: 55, zone: "Female Low" },
+  { label: "C4", midi: 60, zone: "Middle C" },
+  { label: "E4", midi: 64, zone: "Mid" },
+  { label: "G4", midi: 67, zone: "Bridge" },
+  { label: "C5", midi: 72, zone: "High" },
+  { label: "E5", midi: 76, zone: "Head Voice" },
+  { label: "G5", midi: 79, zone: "Upper Head" },
+];
+
+let refAudioCtx: AudioContext | null = null;
+function playReferencePitch(midi: number): void {
+  try {
+    if (!refAudioCtx) refAudioCtx = new AudioContext();
+    if (refAudioCtx.state === "suspended") refAudioCtx.resume();
+    const now = refAudioCtx.currentTime;
+    const osc = refAudioCtx.createOscillator();
+    const gain = refAudioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.9);
+    osc.connect(gain);
+    gain.connect(refAudioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.95);
+  } catch {
+    // ignore audio block
+  }
+}
+
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [view, setView] = useState<ActiveView>("overview");
@@ -325,8 +359,13 @@ export function App() {
     try {
       const report = await prepareRvcDataset(dsName.trim() || "my_voice_40k", dsFiles);
       setDsReport(report);
+      // Refresh voice profiles so the newly calibrated safe range appears immediately
+      fetchVoiceProfiles().then(setProfiles).catch(() => {});
+      if (report.profile_id) {
+        setSelectedProfileId(report.profile_id);
+      }
       setToast(
-        `Prepared ${report.slice_count} vocal slices (${report.total_duration_sec}s · ${report.min_note}–${report.max_note}). Ready for Colab!`
+        `Prepared ${report.slice_count} vocal slices (${report.total_duration_sec}s · Safe range: ${report.comfortable_min_note}–${report.comfortable_max_note}).`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Dataset preparation failed");
@@ -579,6 +618,80 @@ export function App() {
             </div>
           </Reveal>
 
+          {/* Standard Singer Recording Guide (with clickable pitch references) */}
+          <Reveal delayMs={40}>
+            <SpotlightCard className="studio-surface">
+              <div className="card-header">
+                <div>
+                  <span className="step-label">STANDARD SINGER RECORDING PROTOCOL · ~6–8 MIN</span>
+                  <h2>How to Record Your Voice Honestly</h2>
+                </div>
+              </div>
+              <p className="confirm-note">
+                Do not just sing random clips. Follow these 4 steps in a quiet room (no speaker
+                backing music, mic 15–20 cm away).{" "}
+                <strong>
+                  Never force high notes that crack or low notes that lose pitch
+                </strong>{" "}
+                — stopping at your honest limit lets Harmony Studio lock future harmonies safely
+                inside your natural range.
+              </p>
+
+              <div className="guide-grid">
+                <div className="guide-step">
+                  <span className="pipe-num">01 · ~1 MIN</span>
+                  <strong>Vocal Range Calibration (音域摸底)</strong>
+                  <p>
+                    Sing slow 5-note scales descending on &ldquo;Ah&rdquo; until your lowest
+                    comfortable chest note, then ascending on &ldquo;Oo / Ah&rdquo; into
+                    comfortable head voice. Stop honestly before straining.
+                  </p>
+                </div>
+                <div className="guide-step">
+                  <span className="pipe-num">02 · ~1.5 MIN</span>
+                  <strong>Sustained Vowels (长音元音)</strong>
+                  <p>
+                    Hold 3–4 second steady notes on <b>Ah · Eh · Ee · Oh · Oo</b> across Low, Mid,
+                    and High zones (both straight tone and natural vibrato) for smooth harmony pads.
+                  </p>
+                </div>
+                <div className="guide-step">
+                  <span className="pipe-num">03 · ~1.5 MIN</span>
+                  <strong>Register Bridges &amp; Dynamics (换声区)</strong>
+                  <p>
+                    Sing smooth <code>1–3–5–8–5–3–1</code> arpeggios crossing your chest-to-head
+                    bridge, plus both soft/breathy (mp) and full (mf) phrases.
+                  </p>
+                </div>
+                <div className="guide-step">
+                  <span className="pipe-num">04 · ~3–4 MIN</span>
+                  <strong>Natural A Cappella Songs (自然清唱)</strong>
+                  <p>
+                    Sing 2–3 contrasting songs a cappella (headphones only if needed), pausing ~1s
+                    between phrases for clean 40 kHz slicing.
+                  </p>
+                </div>
+              </div>
+
+              <div className="ref-pitch-bar">
+                <span className="spec-k">TAP REFERENCE PITCHES TO FIND YOUR HONEST LIMITS</span>
+                <div className="ref-key-row">
+                  {REFERENCE_KEYS.map((k) => (
+                    <button
+                      key={k.midi}
+                      type="button"
+                      className="ref-key-btn"
+                      onClick={() => playReferencePitch(k.midi)}
+                    >
+                      <strong>{k.label}</strong>
+                      <span>{k.zone}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </SpotlightCard>
+          </Reveal>
+
           <Reveal delayMs={80}>
             <SpotlightCard className="studio-surface">
               <form className="voice-upload-form" onSubmit={handleCreateVoiceProfile}>
@@ -610,7 +723,11 @@ export function App() {
                     <div className="profile-top">
                       <h4>{p.name}</h4>
                       <span className="pill-tag">
-                        {p.is_trained ? "SVS Ready" : "Reference Ready"}
+                        {p.comfortable_range_label
+                          ? `Safe Range: ${p.comfortable_range_label}`
+                          : p.is_trained
+                            ? "SVS Ready"
+                            : "Reference Ready"}
                       </span>
                     </div>
                     <p>{p.note}</p>
@@ -684,9 +801,15 @@ export function App() {
                     </div>
                     <div className="stat-tile">
                       <span className="stat-num">
+                        {dsReport.comfortable_min_note}–{dsReport.comfortable_max_note}
+                      </span>
+                      <span className="stat-lbl">Safe Harmony Range (Locked)</span>
+                    </div>
+                    <div className="stat-tile">
+                      <span className="stat-num">
                         {dsReport.min_note}–{dsReport.max_note}
                       </span>
-                      <span className="stat-lbl">Pitch Range ({dsReport.pitch_span_semitones} st)</span>
+                      <span className="stat-lbl">Full Span ({dsReport.pitch_span_semitones} st)</span>
                     </div>
                     <div className="stat-tile">
                       <span className="stat-num">{dsReport.register_coverage}</span>
@@ -1119,25 +1242,28 @@ export function App() {
                       </div>
                     </div>
 
-                    {synthEngine === "vocal_timbre_dsp" && (
-                      <div className="setting-group">
-                        <span className="setting-label">Reference Voice Profile</span>
-                        <select
-                          className="apple-input"
-                          value={selectedProfileId}
-                          onChange={(e) => setSelectedProfileId(e.target.value)}
-                        >
-                          <option value="">Default Choir / Uploaded Vocal</option>
-                          {profiles
-                            .filter((p) => p.sample_files.length > 0)
-                            .map((p) => (
-                              <option key={p.profile_id} value={p.profile_id}>
-                                {p.name} ({p.sample_files[0]})
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                    )}
+                    <div className="setting-group">
+                      <span className="setting-label">
+                        Singer Profile (Locks Safe Harmony Range)
+                      </span>
+                      <select
+                        className="apple-input"
+                        value={selectedProfileId}
+                        onChange={(e) => setSelectedProfileId(e.target.value)}
+                      >
+                        <option value="">Auto Range (No Singer Lock)</option>
+                        {profiles
+                          .filter((p) => p.sample_files.length > 0 || p.comfortable_range_label)
+                          .map((p) => (
+                            <option key={p.profile_id} value={p.profile_id}>
+                              {p.name}
+                              {p.comfortable_range_label
+                                ? ` · Safe Range ${p.comfortable_range_label}`
+                                : ""}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
                   </div>
 
                   {chordMode === "manual" && (

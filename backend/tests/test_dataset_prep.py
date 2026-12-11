@@ -80,3 +80,31 @@ def test_prepare_dataset_api_and_download(tmp_path: Path) -> None:
     r_zip = client.get(payload["download_url"])
     assert r_zip.status_code == 200
     assert r_zip.content[:2] == b"PK"  # Valid ZIP magic header
+
+    # Verify calibrated Voice Profile was auto-registered and constrains Harmony Engine output
+    profile_id = payload["profile_id"]
+    c_lo = payload["comfortable_min_midi"]
+    c_hi = payload["comfortable_max_midi"]
+    assert profile_id is not None and c_lo < c_hi
+
+    r_load = client.post("/api/samples/pop_progression/load")
+    assert r_load.status_code == 200
+    pid = r_load.json()["project_id"]
+
+    r_gen = client.post(
+        f"/api/projects/{pid}/generate",
+        json={
+            "num_harmonies": 2,
+            "style": "pop_warm",
+            "voice_profile_id": profile_id,
+            "synth_engine": "piano_dsp",
+        },
+    )
+    assert r_gen.status_code == 200
+    tracks = r_gen.json()["tracks"]
+    for tr in tracks:
+        if tr["role"] == "harmony":
+            for n in tr["notes"]:
+                assert c_lo <= n["pitch"] <= c_hi, (
+                    f"Harmony note {n['pitch']} exceeded calibrated singer range [{c_lo}, {c_hi}]"
+                )

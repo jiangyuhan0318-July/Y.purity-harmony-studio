@@ -16,6 +16,7 @@ import { HarmonicWaveHero } from "./components/HarmonicWaveHero";
 import { LeadPianoRollEditor } from "./components/LeadPianoRollEditor";
 import { PianoRoll } from "./components/PianoRoll";
 import { Reveal, SpotlightCard } from "./components/Reveal";
+import { VocalRecorder } from "./components/VocalRecorder";
 import type {
   ChordMode,
   DatasetAuditDTO,
@@ -350,16 +351,14 @@ export function App() {
     }
   };
 
-  const handlePrepareDataset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (dsFiles.length === 0) return;
+  const runDatasetPreparation = async (datasetName: string, files: File[]) => {
+    if (files.length === 0) return;
     setBusy(true);
     setError(null);
     setToast("Slicing dry vocals (40 kHz), auditing pitch coverage, and packaging dataset.zip...");
     try {
-      const report = await prepareRvcDataset(dsName.trim() || "my_voice_40k", dsFiles);
+      const report = await prepareRvcDataset(datasetName.trim() || "my_voice_40k", files);
       setDsReport(report);
-      // Refresh voice profiles so the newly calibrated safe range appears immediately
       fetchVoiceProfiles().then(setProfiles).catch(() => {});
       if (report.profile_id) {
         setSelectedProfileId(report.profile_id);
@@ -372,6 +371,11 @@ export function App() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handlePrepareDataset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runDatasetPreparation(dsName, dsFiles);
   };
 
   const handleCreateVoiceProfile = async (e: React.FormEvent) => {
@@ -688,6 +692,11 @@ export function App() {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="recorder-section">
+                <span className="spec-k">DIRECT BROWSER VOCAL RECORDER (UNCOMPRESSED WAV)</span>
+                <VocalRecorder busy={busy} onAnalyzeTakes={runDatasetPreparation} />
               </div>
             </SpotlightCard>
           </Reveal>

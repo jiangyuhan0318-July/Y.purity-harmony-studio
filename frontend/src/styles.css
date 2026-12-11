@@ -1463,3 +1463,160 @@ button:disabled {
   gap: 12px;
   align-items: flex-start;
 }
+
+/* Direct Browser Vocal Recorder & Live Waveform */
+.recorder-section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recorder-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.recorder-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.recorder-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-record:hover:not(:disabled) {
+  border-color: var(--coral);
+  transform: translateY(-1px);
+}
+
+.btn-record.active {
+  background: var(--coral);
+  color: #ffffff;
+  border-color: var(--coral);
+}
+
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+.rec-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #ffffff;
+}
+
+.recorder-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rec-timer {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.clip-warn {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--coral);
+}
+
+.waveform-frame {
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+}
+
+.waveform-canvas {
+  width: 100%;
+  height: 84px;
+  display: block;
+}
+
+.takes-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.takes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.take-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.take-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 130px;
+}
+
+.take-meta strong {
+  font-size: 0.88rem;
+}
+
+.take-meta span {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.take-audio {
+  flex: 1;
+  min-width: 200px;
+  height: 34px;
+}
+
+.takes-submit-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}

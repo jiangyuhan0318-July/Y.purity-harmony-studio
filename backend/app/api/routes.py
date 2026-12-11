@@ -31,6 +31,7 @@ from app.models.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
     ChordDTO,
+    DatasetAuditDTO,
     HarmonyGenerateRequest,
     HarmonyGenerateResponse,
     IngestionMetadataDTO,
@@ -48,6 +49,7 @@ from app.synthesis.base import BaseSynthesizer
 from app.synthesis.piano_synth import PianoSynthesizer
 from app.synthesis.vocal_harmonizer import VocalHarmonizerSynthesizer
 from app.synthesis.vocal_timbre_synth import VocalTimbreSynthesizer
+from app.voice.dataset_prep import prepare_rvc_dataset
 from app.voice.profile_manager import VoiceProfileManager
 
 router = APIRouter(prefix="/api", tags=["harmony"])
@@ -668,3 +670,81 @@ async def create_voice_profile(
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded vocal sample is empty.")
     return VOICE_MANAGER.create_profile(name=name, sample_filename=filename, sample_bytes=raw)
+
+
+DATASETS_DIR = DATA_ROOT / "rvc_datasets"
+DATASETS_DIR.mkdir(parents=True, exist_ok=True)
+_DATASET_ZIPS: dict[str, Path] = {}
+
+
+@router.post("/voice-profiles/prepare-dataset", response_model=DatasetAuditDTO)
+async def prepare_voice_dataset(
+    dataset_name: str = Form(default="my_voice"),
+    files: list[UploadFile] = File(...),
+) -> DatasetAuditDTO:
+    """Slice, normalize (40 kHz), audit pitch range, and package dry vocals into dataset.zip."""
+    if not files:
+        raise HTTPException(status_code=400, detail="Please upload at least one dry vocal recording.")
+
+    job_id = uuid.uuid4().hex[:10]
+    job_dir = DATASETS_DIR / job_id
+    raw_dir = job_dir / "uploads"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    saved_paths: list[Path] = []
+    allowed_exts = {".wav", ".mp3", ".m4a", ".flac", ".mp4"}
+    for idx, f in enumerate(files):
+        fname = Path(f.filename or f"recording_{idx}.wav").name
+        ext = Path(fname).suffix.lower()
+        if ext not in allowed_exts:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported format '{ext}' in {fname}. Use .wav, .mp3, .m4a, .flac, or .mp4.",
+            )
+        raw = await f.read()
+        if not raw:
+            continue
+        dst = raw_dir / f"{idx:02d}_{fname}"
+        dst.write_bytes(raw)
+        saved_paths.append(dst)
+
+    if not saved_paths:
+        raise HTTPException(status_code=400, detail="All uploaded files were empty.")
+
+    try:
+        report = prepare_rvc_dataset(
+            input_files=saved_paths,
+            output_dir=job_dir,
+            dataset_name=dataset_name,
+        )
+    except (ValueError, AudioExtractionError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    zip_path = Path(report.zip_path)
+    _DATASET_ZIPS[job_id] = zip_path
+
+    return DatasetAuditDTO(
+        job_id=job_id,
+        dataset_name=report.dataset_name,
+        sample_rate=report.sample_rate,
+        source_files_count=report.source_files_count,
+        slice_count=report.slice_count,
+        total_duration_sec=report.total_duration_sec,
+        avg_slice_sec=report.avg_slice_sec,
+        clipped_slices_count=report.clipped_slices_count,
+        min_note=report.min_note,
+        median_note=report.median_note,
+        max_note=report.max_note,
+        pitch_span_semitones=report.pitch_span_semitones,
+        register_coverage=report.register_coverage,
+        warnings=report.warnings,
+        download_url=f"/api/voice-profiles/datasets/{job_id}/download",
+    )
+
+
+@router.get("/voice-profiles/datasets/{job_id}/download")
+def download_prepared_dataset(job_id: str) -> FileResponse:
+    zip_path = _DATASET_ZIPS.get(job_id)
+    if not zip_path or not zip_path.is_file():
+        raise HTTPException(status_code=404, detail="Prepared dataset ZIP not found.")
+    return FileResponse(path=str(zip_path), media_type="application/zip", filename=zip_path.name)

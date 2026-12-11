@@ -113,6 +113,24 @@ export interface VoiceProfileDTO {
   is_trained: boolean;
 }
 
+export interface DatasetAuditDTO {
+  job_id: string;
+  dataset_name: string;
+  sample_rate: number;
+  source_files_count: number;
+  slice_count: number;
+  total_duration_sec: number;
+  avg_slice_sec: number;
+  clipped_slices_count: number;
+  min_note: string;
+  median_note: string;
+  max_note: string;
+  pitch_span_semitones: number;
+  register_coverage: string;
+  warnings: string[];
+  download_url: string;
+}
+
 export type ChordMode = "auto" | "manual" | "suggested_override";
 export type HarmonyStyle = "pop_warm" | "classical_choral" | "jazz_rich";
 export type RegisterMode = "below_lead" | "above_and_below";

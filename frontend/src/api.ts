@@ -135,3 +135,17 @@ export async function createVoiceProfile(
   const res = await fetch("/api/voice-profiles", { method: "POST", body: form });
   return handleJson<VoiceProfileDTO>(res);
 }
+
+export async function prepareRvcDataset(
+  datasetName: string,
+  files: File[]
+): Promise<import("./types").DatasetAuditDTO> {
+  const form = new FormData();
+  form.append("dataset_name", datasetName);
+  files.forEach((f) => form.append("files", f));
+  const res = await fetch("/api/voice-profiles/prepare-dataset", {
+    method: "POST",
+    body: form,
+  });
+  return handleJson<import("./types").DatasetAuditDTO>(res);
+}

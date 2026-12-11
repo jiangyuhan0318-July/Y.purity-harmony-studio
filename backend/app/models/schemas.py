@@ -163,3 +163,21 @@ class VoiceProfileDTO(BaseModel):
     note: str
     sample_files: list[str]
     is_trained: bool = False
+
+
+class DatasetAuditDTO(BaseModel):
+    job_id: str
+    dataset_name: str
+    sample_rate: int
+    source_files_count: int
+    slice_count: int
+    total_duration_sec: float
+    avg_slice_sec: float
+    clipped_slices_count: int
+    min_note: str
+    median_note: str
+    max_note: str
+    pitch_span_semitones: int
+    register_coverage: str
+    warnings: list[str]
+    download_url: str

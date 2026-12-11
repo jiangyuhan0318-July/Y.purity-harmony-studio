@@ -6,6 +6,7 @@ import {
   fetchVoiceProfiles,
   generateHarmonies,
   loadSample,
+  prepareRvcDataset,
   reextractMelody,
   updateProjectNotes,
   uploadMedia,
@@ -17,6 +18,7 @@ import { PianoRoll } from "./components/PianoRoll";
 import { Reveal, SpotlightCard } from "./components/Reveal";
 import type {
   ChordMode,
+  DatasetAuditDTO,
   HarmonyGenerateResponse,
   HarmonyStyle,
   MelodySummaryDTO,
@@ -77,9 +79,12 @@ export function App() {
   const [playheadSec, setPlayheadSec] = useState(0);
   const [audioReady, setAudioReady] = useState(false);
 
-  // Voice Profile Form
+  // Voice Profile & Phase 3B Dataset Prep Form
   const [vpName, setVpName] = useState("");
   const [vpFile, setVpFile] = useState<File | null>(null);
+  const [dsName, setDsName] = useState("my_voice_40k");
+  const [dsFiles, setDsFiles] = useState<File[]>([]);
+  const [dsReport, setDsReport] = useState<DatasetAuditDTO | null>(null);
 
   // UI Status
   const [busy, setBusy] = useState(false);
@@ -306,6 +311,25 @@ export function App() {
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "WAV export failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePrepareDataset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (dsFiles.length === 0) return;
+    setBusy(true);
+    setError(null);
+    setToast("Slicing dry vocals (40 kHz), auditing pitch coverage, and packaging dataset.zip...");
+    try {
+      const report = await prepareRvcDataset(dsName.trim() || "my_voice_40k", dsFiles);
+      setDsReport(report);
+      setToast(
+        `Prepared ${report.slice_count} vocal slices (${report.total_duration_sec}s · ${report.min_note}–${report.max_note}). Ready for Colab!`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Dataset preparation failed");
     } finally {
       setBusy(false);
     }
@@ -596,6 +620,93 @@ export function App() {
                   </div>
                 ))}
               </div>
+            </SpotlightCard>
+          </Reveal>
+
+          {/* Phase 3B: Colab RVC v2 Dataset Preprocessor */}
+          <Reveal delayMs={140}>
+            <SpotlightCard className="studio-surface" >
+              <div className="card-header">
+                <div>
+                  <span className="step-label">PHASE 3B · COLAB GPU TRAINING PREP</span>
+                  <h2>Prepare Dry-Vocal Dataset (.zip)</h2>
+                </div>
+              </div>
+              <p className="confirm-note">
+                Upload 5–10 minutes of dry self-recorded (or artist-authorized) singing covering
+                your low, mid, and high (head-voice) registers. We automatically filter rumble,
+                slice into 1.5–8s 40 kHz clips, audit your vocal range, and package{" "}
+                <code>dataset.zip</code> for <code>training/rvc_v2_colab_train.ipynb</code>.
+              </p>
+
+              <form className="voice-upload-form" onSubmit={handlePrepareDataset}>
+                <input
+                  className="apple-input"
+                  type="text"
+                  placeholder="Model name (e.g. my_voice_40k)"
+                  value={dsName}
+                  onChange={(e) => setDsName(e.target.value)}
+                  required
+                />
+                <label className="apple-file-pill">
+                  <span>
+                    {dsFiles.length > 0
+                      ? `${dsFiles.length} file(s) selected`
+                      : "Select 1+ Dry Vocal Files (.wav/.mp3/.m4a/.mp4)"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".wav,.mp3,.m4a,.flac,.mp4"
+                    multiple
+                    onChange={(e) => setDsFiles(Array.from(e.target.files || []))}
+                    hidden
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="btn-primary-pill sm"
+                  disabled={busy || dsFiles.length === 0}
+                >
+                  {busy ? "Processing..." : "Prepare & Audit Dataset"}
+                </button>
+              </form>
+
+              {dsReport && (
+                <div className="dataset-result">
+                  <div className="telemetry-strip">
+                    <div className="stat-tile">
+                      <span className="stat-num">{dsReport.slice_count}</span>
+                      <span className="stat-lbl">40k Slices</span>
+                    </div>
+                    <div className="stat-tile">
+                      <span className="stat-num">{dsReport.total_duration_sec}s</span>
+                      <span className="stat-lbl">Usable Singing</span>
+                    </div>
+                    <div className="stat-tile">
+                      <span className="stat-num">
+                        {dsReport.min_note}–{dsReport.max_note}
+                      </span>
+                      <span className="stat-lbl">Pitch Range ({dsReport.pitch_span_semitones} st)</span>
+                    </div>
+                    <div className="stat-tile">
+                      <span className="stat-num">{dsReport.register_coverage}</span>
+                      <span className="stat-lbl">Register Coverage</span>
+                    </div>
+                  </div>
+
+                  {dsReport.warnings.length > 0 && (
+                    <div className="notice info">
+                      {dsReport.warnings.map((w, i) => (
+                        <div key={i}>• {w}</div>
+                      ))}
+                    </div>
+                  )}
+
+                  <a className="btn-primary-pill sm" href={dsReport.download_url} download>
+                    Download {dsReport.dataset_name}_rvc_dataset.zip for Colab
+                  </a>
+                </div>
+              )}
             </SpotlightCard>
           </Reveal>
         </main>

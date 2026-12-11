@@ -640,7 +640,7 @@ export function App() {
               <div className="guide-grid">
                 <div className="guide-step">
                   <span className="pipe-num">01 · ~1 MIN</span>
-                  <strong>Vocal Range Calibration (音域摸底)</strong>
+                  <strong>Vocal Range Calibration</strong>
                   <p>
                     Sing slow 5-note scales descending on &ldquo;Ah&rdquo; until your lowest
                     comfortable chest note, then ascending on &ldquo;Oo / Ah&rdquo; into
@@ -649,7 +649,7 @@ export function App() {
                 </div>
                 <div className="guide-step">
                   <span className="pipe-num">02 · ~1.5 MIN</span>
-                  <strong>Sustained Vowels (长音元音)</strong>
+                  <strong>Sustained Vowels</strong>
                   <p>
                     Hold 3–4 second steady notes on <b>Ah · Eh · Ee · Oh · Oo</b> across Low, Mid,
                     and High zones (both straight tone and natural vibrato) for smooth harmony pads.
@@ -657,7 +657,7 @@ export function App() {
                 </div>
                 <div className="guide-step">
                   <span className="pipe-num">03 · ~1.5 MIN</span>
-                  <strong>Register Bridges &amp; Dynamics (换声区)</strong>
+                  <strong>Register Bridges &amp; Dynamics</strong>
                   <p>
                     Sing smooth <code>1–3–5–8–5–3–1</code> arpeggios crossing your chest-to-head
                     bridge, plus both soft/breathy (mp) and full (mf) phrases.
@@ -665,7 +665,7 @@ export function App() {
                 </div>
                 <div className="guide-step">
                   <span className="pipe-num">04 · ~3–4 MIN</span>
-                  <strong>Natural A Cappella Songs (自然清唱)</strong>
+                  <strong>Natural A Cappella Songs</strong>
                   <p>
                     Sing 2–3 contrasting songs a cappella (headphones only if needed), pausing ~1s
                     between phrases for clean 40 kHz slicing.
